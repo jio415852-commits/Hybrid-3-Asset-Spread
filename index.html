@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hybrid 3-Asset Income Spread — Live Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F7F4ED; --paper2:#EFEADD; --ink:#181C2A; --ink2:#4B4F5E; --ink3:#8B8C93;
+  --line:#D9D3C2; --line2:#C7BFA8;
+  --amber:#AE7128; --amber-bg:#F3E7CF; --amber-bd:#DCC08C;
+  --sage:#52735A; --sage-bg:#E4ECE2; --sage-bd:#AECABA;
+  --brick:#9C3B2E; --brick-bg:#F4E2DC; --brick-bd:#D9A793;
+  --navy:#243352;
+  --header-bg:#181C2A; --header-bg2:#243352; --header-accent:#AE7128; --header-border:#AE7128;
+  /* Consultant-grade structural tokens: a neutral charcoal-navy carries section badges
+     and table headers throughout the report. Status colors (sage/brick/amber above)
+     stay strictly functional and untouched. */
+  --struct:#1F2733; --struct2:#2C3645; --struct-line:#3C4658;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter',sans-serif;background:var(--paper);color:var(--ink);font-size:14px;line-height:1.6;}
+.mono{font-family:'JetBrains Mono',monospace;}
+h1,h2,h3{font-family:'Fraunces',serif;font-weight:600;}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px;}
+
+/* Sidebar removed -- single-column layout, .appShell/.main are plain wrappers. */
+.main{width:100%;}
+.main .wrap{max-width:1180px;}
+
+/* ===== TOP BAR ===== */
+.topbar{position:sticky;top:0;z-index:60;background:var(--header-bg);color:var(--paper2);padding:14px 0;border-bottom:2px solid var(--header-border);}
+.topbar .wrap{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+.topbar .brand{font-family:'Fraunces',serif;font-weight:600;font-size:16px;color:var(--paper);}
+.topbar .brand em{color:var(--header-accent);font-style:italic;}
+.topbar .meta{font-family:'JetBrains Mono',monospace;font-size:11px;color:#D9C7CC;}
+.topbar .meta b{color:var(--header-accent);}
+
+/* ===== UPLOAD GATE ===== */
+#uploadGate{padding:60px 0 40px;}
+#uploadGate .intro{max-width:680px;margin-bottom:36px;}
+#uploadGate h1{font-size:32px;margin-bottom:12px;}
+#uploadGate p{color:var(--ink2);font-size:15px;}
+.uploadGrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-bottom:28px;}
+@media(max-width:880px){.uploadGrid{grid-template-columns:1fr;}}
+.uploadCard{
+  border:1.5px dashed var(--line2);border-radius:6px;padding:24px 20px;text-align:center;
+  background:var(--paper); transition:.2s; cursor:pointer; position:relative;
+}
+.uploadCard:hover{border-color:var(--amber);background:var(--amber-bg);}
+.uploadCard.filled{border-style:solid;border-color:var(--sage);background:var(--sage-bg);}
+.uploadCard input[type=file]{display:none;}
+.uploadCard .uc-icon{font-size:26px;margin-bottom:10px;}
+.uploadCard .uc-label{font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--ink3);margin-bottom:6px;}
+.uploadCard .uc-name{font-size:13px;color:var(--ink2);font-weight:500;word-break:break-all;}
+.uploadCard .uc-status{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--sage);margin-top:6px;}
+.btnRow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+.btn{
+  font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.5px;
+  padding:11px 24px;border-radius:4px;border:none;cursor:pointer;transition:.15s;
+}
+.btn-primary{background:var(--ink);color:var(--paper);}
+.btn-primary:hover{background:var(--navy);}
+.btn-primary:disabled{background:var(--line2);color:var(--ink3);cursor:not-allowed;}
+.btn-ghost{background:transparent;color:var(--ink2);border:1px solid var(--line2);}
+.btn-ghost:hover{border-color:var(--ink2);}
+#uploadError{color:var(--brick);font-family:'JetBrains Mono',monospace;font-size:12px;margin-top:14px;display:none;}
+#uploadStatus{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--ink3);margin-top:14px;}
+
+/* ===== SGB MANUAL ENTRY ===== */
+.sgbBox{
+  margin-top:24px;border:1px solid var(--line2);border-radius:6px;padding:18px 22px;
+  background:var(--paper); display:flex; align-items:center; gap:18px; flex-wrap:wrap;
+}
+.sgbBox .sgbLabel{font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--ink3);}
+.sgbBox input[type=number]{
+  font-family:'JetBrains Mono',monospace;font-size:14px;padding:7px 10px;border:1px solid var(--line2);
+  border-radius:4px;width:110px;background:var(--paper);color:var(--ink);
+}
+.sgbBox .sgbSaved{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--sage);}
+
+/* ===== DASHBOARD ===== */
+#dashboard{display:none;}
+.section{padding:44px 0 40px;border-bottom:1px solid var(--line);}
+.section-head{display:flex;align-items:center;gap:16px;margin-bottom:24px;border-bottom:1px solid var(--struct);padding-bottom:14px;}
+.section-tag{
+  font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1.5px;color:#fff;
+  background:var(--struct);padding:5px 11px;border-radius:3px;flex-shrink:0;font-weight:600;
+}
+.section-title{font-size:23px;letter-spacing:-0.2px;}
+.section-title em{font-style:italic;font-weight:400;color:var(--ink2);}
+
+.kpiGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line2);border:1px solid var(--line2);border-radius:6px;overflow:hidden;}
+@media(max-width:980px){.kpiGrid{grid-template-columns:repeat(2,1fr);}}
+.kpi{padding:18px 20px;background:var(--paper);}
+.kpi .kl{font-family:'JetBrains Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--ink3);margin-bottom:9px;}
+.kpi .kv{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:600;color:var(--ink);}
+.kpi .kv.pos{color:var(--sage);} .kpi .kv.neg{color:var(--brick);} .kpi .kv.amber{color:var(--amber);}
+.kpi .ks{font-size:11.5px;color:var(--ink3);margin-top:4px;}
+
+.chartbox{border:1px solid var(--line2);border-radius:6px;padding:20px 22px;margin-top:18px;background:var(--paper);}
+.chartbox .cb-cap{font-family:'JetBrains Mono',monospace;font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:var(--ink3);margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--line);}
+
+table{width:100%;border-collapse:collapse;font-size:12.5px;}
+th{font-family:'JetBrains Mono',monospace;font-size:9.5px;text-transform:uppercase;letter-spacing:.8px;color:#fff;text-align:left;padding:9px 11px;background:var(--struct);}
+th:not(:first-child),td:not(:first-child){text-align:right;}
+td{padding:8px 11px;border-bottom:1px solid var(--line);font-family:'JetBrains Mono',monospace;}
+td.label{font-family:'Inter',sans-serif;font-weight:500;text-align:left;}
+tbody tr:nth-child(even){background:#FBF9F4;}
+tr.hl td{background:var(--amber-bg);font-weight:600;}
+.pos{color:var(--sage);} .neg{color:var(--brick);}
+
+.flagCard{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid var(--line);align-items:flex-start;}
+.flagCard:last-child{border-bottom:none;}
+.flagDot{width:10px;height:10px;border-radius:50%;margin-top:4px;flex-shrink:0;}
+.flagDot.ok{background:var(--sage);} .flagDot.warn{background:var(--brick);} .flagDot.info{background:var(--amber);}
+.flagText b{display:block;font-size:13.5px;margin-bottom:3px;}
+.flagText span{font-size:12.5px;color:var(--ink2);}
+
+.pill{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:10px;padding:2px 9px;border-radius:100px;border:1px solid;}
+.pill.sage{background:var(--sage-bg);border-color:var(--sage-bd);color:var(--sage);}
+.pill.amber{background:var(--amber-bg);border-color:var(--amber-bd);color:var(--amber);}
+.pill.brick{background:var(--brick-bg);border-color:var(--brick-bd);color:var(--brick);}
+
+.footNote{font-size:12px;color:var(--ink3);margin-top:14px;}
+.resetBar{display:flex;justify-content:flex-end;padding:14px 0 0;}
+.tablewrap{overflow-x:auto;}
+canvas{max-width:100%;}
+</style>
+</head>
+<body>
+
+<div class="appShell">
+
+  <div class="main">
+
+<div class="topbar">
+  <div class="wrap">
+    <div class="brand">Hybrid 3-Asset Spread <em>· Live Tracker</em></div>
+    <div class="meta" id="topbarMeta">No data loaded</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<!-- ============ UPLOAD GATE ============ -->
+<div id="uploadGate">
+  <div class="intro">
+    <h1>Drop in your three files.</h1>
+    <p>This tracker reads directly from your Kotak Neo exports — no manual entry, no backend. Everything is parsed and computed right here in your browser, and your last upload is remembered for next time.</p>
+  </div>
+
+  <div class="uploadGrid">
+    <label class="uploadCard" id="card-spread">
+      <div class="uc-icon">📈</div>
+      <div class="uc-label">Spread Trades</div>
+      <div class="uc-name" id="name-spread">Options Spread Legs (.xlsx)</div>
+      <div class="uc-status" id="status-spread"></div>
+      <input type="file" id="file-spread" accept=".xlsx,.xls">
+    </label>
+    <label class="uploadCard" id="card-assets">
+      <div class="uc-icon">🪙</div>
+      <div class="uc-label">Asset Trades</div>
+      <div class="uc-name" id="name-assets">ETF / SGB buys & sells (.xlsx)</div>
+      <div class="uc-status" id="status-assets"></div>
+      <input type="file" id="file-assets" accept=".xlsx,.xls">
+    </label>
+    <label class="uploadCard" id="card-price">
+      <div class="uc-icon">📊</div>
+      <div class="uc-label">Historical Price</div>
+      <div class="uc-name" id="name-price">5-asset price file (.xlsx)</div>
+      <div class="uc-status" id="status-price"></div>
+      <input type="file" id="file-price" accept=".xlsx,.xls">
+    </label>
+  </div>
+
+  <div class="sgbBox">
+    <span class="sgbLabel">SGB Price (₹/unit, manual)</span>
+    <input type="number" id="sgbPriceInput" placeholder="e.g. 8450" step="0.01">
+    <button class="btn btn-ghost" id="sgbSaveBtn" style="padding:7px 16px;">Save</button>
+    <span class="sgbSaved" id="sgbSavedLabel"></span>
+  </div>
+
+  <div class="sgbBox" style="margin-top:14px;">
+    <span class="sgbLabel">Lot Size Override (optional)</span>
+    <input type="number" id="lotSizeInput" placeholder="auto-detected" step="1">
+    <button class="btn btn-ghost" id="lotSizeSaveBtn" style="padding:7px 16px;">Save</button>
+    <span class="sgbSaved" id="lotSizeSavedLabel"></span>
+    <span style="font-size:11.5px;color:var(--ink3);">Leave blank to auto-detect from your trade quantities. SEBI changes NIFTY lot size periodically — override here if auto-detection looks wrong.</span>
+  </div>
+
+  <div class="btnRow" style="margin-top:26px;">
+    <button class="btn btn-primary" id="buildBtn" disabled>Build Tracker</button>
+    <button class="btn btn-ghost" id="loadSavedBtn" style="display:none;">Load Last Saved Data</button>
+    <button class="btn btn-ghost" id="clearSavedBtn" style="display:none;">Clear Saved Data</button>
+  </div>
+  <div id="uploadStatus"></div>
+  <div id="uploadError"></div>
+</div>
+
+<!-- ============ DASHBOARD ============ -->
+<div id="dashboard">
+
+  <!-- §A LIVE STATE -->
+  <div class="section" id="secA">
+    <div class="section-head"><span class="section-tag">01</span><h2 class="section-title">Live <em>State</em></h2></div>
+    <div class="kpiGrid" id="kpiGrid"></div>
+  </div>
+
+  <!-- §B CURRENT CYCLE -->
+  <div class="section" id="secB">
+    <div class="section-head"><span class="section-tag">02</span><h2 class="section-title">Current <em>Cycle</em></h2></div>
+    <div id="cycleContent"></div>
+  </div>
+
+  <!-- §C EQUITY CURVE -->
+  <div class="section" id="secC">
+    <div class="section-head"><span class="section-tag">03</span><h2 class="section-title">Equity Curve <em>vs Nifty 50</em></h2></div>
+    <div class="chartbox">
+      <div class="cb-cap">NAV — strategy vs Nifty 50 (both rebased to ₹1 seed-equivalent)</div>
+      <canvas id="equityChart" height="90"></canvas>
+    </div>
+  </div>
+
+  <!-- §D MONTHLY RETURNS -->
+  <div class="section" id="secD">
+    <div class="section-head"><span class="section-tag">04</span><h2 class="section-title">Monthly <em>Returns</em></h2></div>
+    <div class="chartbox">
+      <div class="cb-cap">Strategy return by calendar month — shaded green (gain) to red (loss)</div>
+      <div class="tablewrap" id="monthlyHeatmap"></div>
+    </div>
+    <div class="footNote" style="margin-top:14px;margin-bottom:6px;">Nifty 50 comparison, same months:</div>
+    <div class="tablewrap" id="weeklyTableWrap"></div>
+  </div>
+
+  <!-- §E ALLOCATION -->
+  <div class="section" id="secE">
+    <div class="section-head"><span class="section-tag">05</span><h2 class="section-title">Allocation <em>Snapshot</em></h2></div>
+    <div id="allocContent"></div>
+  </div>
+
+  <!-- §F P&L ATTRIBUTION -->
+  <div class="section" id="secF">
+    <div class="section-head"><span class="section-tag">06</span><h2 class="section-title">P&L <em>Attribution</em></h2></div>
+    <div id="pnlAttributionContent"></div>
+  </div>
+
+  <!-- §G PMS-GRADE INSIGHTS -->
+  <div class="section" id="secG">
+    <div class="section-head"><span class="section-tag">07</span><h2 class="section-title">PMS-Grade <em>Insights</em></h2></div>
+    <div id="pmsInsightsContent"></div>
+  </div>
+
+  <!-- §H RULE DEVIATIONS -->
+  <div class="section" id="secH">
+    <div class="section-head"><span class="section-tag">08</span><h2 class="section-title">Rule <em>Deviation Flags</em></h2></div>
+    <div id="flagsContent"></div>
+  </div>
+
+  <!-- §I TRADE LEDGER -->
+  <div class="section" id="secI">
+    <div class="section-head"><span class="section-tag">09</span><h2 class="section-title">Trade <em>Ledger</em></h2></div>
+    <div class="tablewrap" id="ledgerWrap"></div>
+  </div>
+
+  <!-- §J HEALTH CHECK -->
+  <div class="section" id="secJ" style="border-bottom:none;">
+    <div class="section-head"><span class="section-tag">10</span><h2 class="section-title">Health <em>Check</em></h2></div>
+    <div id="healthContent"></div>
+    <div class="resetBar">
+      <button class="btn btn-ghost" id="rebuildBtn">Re-upload Files</button>
+    </div>
+  </div>
+
+</div>
+
+</div>
+
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CANONICAL NAME MAPPING — Kotak Neo security names -> internal codes
+// ============================================================
+function canonicalAsset(name) {
+  if (!name) return null;
+  const n = name.toUpperCase();
+  if (n.includes('NIFTY 50 BEES') || n.includes('NIFTYBEES') || (n.includes('NIFTY') && n.includes('BEES') && !n.includes('NEXT'))) return 'NIFTYBEES';
+  if (n.includes('LIQUID') || n.includes('1D RATE')) return 'LIQUIDCASE';
+  if (n.includes('BHARAT BOND')) return 'BHARATBOND';
+  if (n.includes('GOLD BEES') || n.includes('GOLDBEES') || n.includes('GOLD BEE')) return 'GOLDBEES';
+  if (n.includes('SGB') || n.includes('SOVEREIGN GOLD') || n.includes('GOVERNMENT LOAN')) return 'SGB';
+  if (n.includes('NIFTY 50') && !n.includes('BEES')) return 'NIFTY50';
+  return null;
+}
+
+function isIndexOption(name) {
+  if (!name) return false;
+  return /OPTIDXNIFTY/i.test(name) && /(PE|CE)\b/i.test(name);
+}
+
+// Parse "OPTIDXNIFTY     28JUL2026PE  22700.00" -> {expiry: Date, strike: 22700, type: 'PE'}
+// Also handles CE (call) the same way, so real call-spread trades parse correctly once
+// they start appearing in the Spread file (today they're paper-only and never appear).
+function parseOptionName(name) {
+  const m = name.match(/OPTIDXNIFTY\s+(\d{2}[A-Z]{3}\d{4})(PE|CE)\s+([\d.]+)/i);
+  if (!m) return null;
+  const dateStr = m[1]; // e.g. 28JUL2026
+  const type = m[2].toUpperCase(); // PE or CE
+  const strike = parseFloat(m[3]);
+  const months = {JAN:0,FEB:1,MAR:2,APR:3,MAY:4,JUN:5,JUL:6,AUG:7,SEP:8,OCT:9,NOV:10,DEC:11};
+  const dd = parseInt(dateStr.slice(0,2));
+  const mmm = dateStr.slice(2,5).toUpperCase();
+  const yyyy = parseInt(dateStr.slice(5,9));
+  const expiry = new Date(yyyy, months[mmm], dd);
+  return {expiry, strike, type};
+}
+
+// Parse a date value that may be: a real JS Date (from cellDates:true), an Excel serial
+// number, a DD/MM/YYYY string (Kotak Neo trade exports), or an M/D/YYYY[ H:M:S] string
+// (some price exports render true date cells this way). `format` forces interpretation
+// when the value is ambiguous (a plain string): 'DMY' or 'MDY'.
+function parseDateValue(s, format) {
+  if (s instanceof Date) return new Date(s.getFullYear(), s.getMonth(), s.getDate());
+  if (typeof s === 'number') {
+    // Excel serial date (days since 1899-12-30)
+    const ms = Math.round((s - 25569) * 86400 * 1000);
+    const d = new Date(ms);
+    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  }
+  const str = String(s).trim();
+  // strip any trailing time component "... 15:30:00"
+  const datePart = str.split(' ')[0];
+  const parts = datePart.split('/');
+  if (parts.length !== 3) return null;
+  const [a, b, y] = parts.map(p => parseInt(p, 10));
+  if (format === 'MDY') return new Date(y, a - 1, b);
+  return new Date(y, b - 1, a); // default DMY (Kotak Neo trade export convention)
+}
+
+// Back-compat alias used by trade-sheet parsing (always DD/MM/YYYY)
+function parseDMY(s) { return parseDateValue(s, 'DMY'); }
+
+function fmtDate(d, opts) {
+  if (!d) return '—';
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  if (opts && opts.short) return d.getDate() + '-' + months[d.getMonth()];
+  return d.getDate() + '-' + months[d.getMonth()] + '-' + d.getFullYear();
+}
+
+// ============================================================
+// SHEET PARSING — generic "On Market" Kotak Neo trade sheet
+// ============================================================
+function readWorkbookFromArrayBuffer(buf) {
+  const wb = XLSX.read(buf, {type:'array', cellDates: true});
+  const sheetName = wb.SheetNames[0];
+  return XLSX.utils.sheet_to_json(wb.Sheets[sheetName], {header:1, raw:true, defval:null});
+}
+
+// Returns array of {date, time, name, isin, exchange, side, qty, price, total, charges, stt}
+function parseTradeSheet(rows) {
+  // header is row 0
+  const header = rows[0].map(h => (h||'').toString().trim().toLowerCase());
+  const idx = (key) => header.findIndex(h => h.includes(key));
+  const iDate = idx('trade date');
+  const iTime = idx('trade time');
+  const iName = idx('security name');
+  const iIsin = idx('isin');
+  const iExch = idx('exchange');
+  const iSide = idx('transaction type');
+  const iQty = idx('quantity');
+  const iPrice = idx('market rate');
+  const iTotal = idx('total');
+  const iCharges = idx('total charges');
+  const iStt = header.findIndex(h => h.includes('stt'));
+
+  const out = [];
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || !row[iName]) continue;
+    const name = String(row[iName]).trim();
+    const asset = canonicalAsset(name);
+    const isOption = isIndexOption(name);
+    if (!asset && !isOption) continue; // skip unrecognized rows
+
+    const dateRaw = row[iDate];
+    const date = parseDMY(dateRaw);
+    if (!date) continue;
+
+    out.push({
+      date,
+      time: iTime >= 0 ? row[iTime] : null,
+      name,
+      asset,
+      isOption,
+      optionInfo: isOption ? parseOptionName(name) : null,
+      isin: iIsin >= 0 ? row[iIsin] : null,
+      exchange: iExch >= 0 ? row[iExch] : null,
+      side: iSide >= 0 ? String(row[iSide]).trim().toUpperCase() : null, // BUY / SELL
+      qty: iQty >= 0 ? parseFloat(row[iQty]) : 0,
+      price: iPrice >= 0 ? parseFloat(row[iPrice]) : 0,
+      total: iTotal >= 0 ? parseFloat(row[iTotal]) : 0,
+      charges: iCharges >= 0 ? parseFloat(row[iCharges]) : 0,
+      stt: iStt >= 0 ? parseFloat(row[iStt]) : 0,
+    });
+  }
+  return out.sort((a,b) => a.date - b.date || (a.time||'').localeCompare(b.time||''));
+}
+
+// ============================================================
+// HISTORICAL PRICE FILE — 5 paired Date/Close blocks
+// ============================================================
+function parsePriceSheet(rows) {
+  const blockHeader = rows[0];
+  const colHeader = rows[1];
+  const series = {}; // asset -> [{date, close}]
+  const blockMap = {
+    'NIFTYBEES': 'NIFTYBEES', 'LIQUIDCASE': 'LIQUIDCASE',
+    'BHARAT BOND ETF APRIL 2030': 'BHARATBOND', 'BHARAT BOND': 'BHARATBOND',
+    'GOLDBEES': 'GOLDBEES', 'NIFTY 50': 'NIFTY50',
+  };
+  // find column index for each recognized block by scanning blockHeader
+  const cols = []; // {asset, dateCol, closeCol}
+  for (let c = 0; c < blockHeader.length; c++) {
+    const label = (blockHeader[c] || '').toString().trim().toUpperCase();
+    if (!label) continue;
+    let matched = null;
+    for (const key in blockMap) {
+      if (label.includes(key)) { matched = blockMap[key]; break; }
+    }
+    if (matched) {
+      cols.push({asset: matched, dateCol: c, closeCol: c + 1});
+    }
+  }
+  cols.forEach(({asset, dateCol, closeCol}) => {
+    series[asset] = [];
+    for (let r = 2; r < rows.length; r++) {
+      const row = rows[r];
+      if (!row) continue;
+      const d = row[dateCol];
+      const v = row[closeCol];
+      if (d == null || v == null || v === '') continue;
+      // Price-file date cells are true Excel dates read with cellDates:true upstream;
+      // if a string slips through (e.g. from a different export), it's in M/D/YYYY form.
+      const date = parseDateValue(d, 'MDY');
+      const close = parseFloat(v);
+      if (date && !isNaN(close)) series[asset].push({date, close});
+    }
+    series[asset].sort((a,b) => a.date - b.date);
+  });
+  return series;
+}
+
+// Get price on/before a given date (ffill)
+function priceOn(series, date) {
+  if (!series || series.length === 0) return null;
+  let lo = 0, hi = series.length - 1, ans = null;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (series[mid].date <= date) { ans = series[mid].close; lo = mid + 1; }
+    else hi = mid - 1;
+  }
+  return ans !== null ? ans : series[0].close;
+}
+
+function latestPrice(series) {
+  if (!series || series.length === 0) return null;
+  return series[series.length - 1].close;
+}
+
+function latestDate(series) {
+  if (!series || series.length === 0) return null;
+  return series[series.length - 1].date;
+}
+
+
+// ============================================================
+// LOT SIZE AUTO-DETECTION
+// The Kotak Neo Quantity column for options is always lotSize x lotCount -- lot size
+// itself is never stated separately, and SEBI revises NIFTY's lot size from time to
+// time (it has changed more than once historically: 75 -> 50 -> 25 -> 75 -> 50 -> 25 ->
+// 75 -> 25 -> 40 -> 50 -> 25 -> 75 -> 65 across various periods). We infer it as the
+// greatest common divisor (GCD) of all observed option quantities, since every real
+// trade should be a whole-lot multiple. The GCD is then sanity-checked against a
+// generous plausible range (typical NIFTY lot sizes have stayed within roughly 25-100)
+// to avoid the GCD collapsing to an implausibly small or large number if a coincidental
+// common factor appears across mixed quantities -- if the GCD falls outside that range,
+// we fall back to the most plausible NSE-published value seen, defaulting to 65 with a
+// flagged warning so the deviation is visible rather than silent.
+const NSE_HISTORICAL_NIFTY_LOT_SIZES = [25, 40, 50, 65, 75, 100]; // illustrative bounds, not exhaustive
+const LOT_SIZE_PLAUSIBLE_MIN = 20;
+const LOT_SIZE_PLAUSIBLE_MAX = 100;
+
+function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+
+function detectLotSize(spreadTrades, manualOverride) {
+  if (manualOverride && manualOverride > 0) {
+    return {lotSize: manualOverride, source: 'manual', confident: true};
+  }
+  const qtys = spreadTrades.filter(t => t.isOption && t.qty > 0).map(t => Math.round(t.qty));
+  if (qtys.length === 0) return {lotSize: 65, source: 'default (no data)', confident: false};
+
+  let g = qtys[0];
+  for (let i = 1; i < qtys.length; i++) g = gcd(g, qtys[i]);
+
+  if (g >= LOT_SIZE_PLAUSIBLE_MIN && g <= LOT_SIZE_PLAUSIBLE_MAX) {
+    return {lotSize: g, source: 'auto-detected (GCD of quantities)', confident: true};
+  }
+  // GCD outside plausible bounds -- check if any known NSE lot size evenly divides every quantity
+  const candidates = NSE_HISTORICAL_NIFTY_LOT_SIZES.filter(ls => qtys.every(q => q % ls === 0));
+  if (candidates.length > 0) {
+    // prefer the largest candidate that still evenly divides everything (closest to true lot size)
+    const best = Math.max(...candidates);
+    return {lotSize: best, source: `auto-detected (matched known NSE lot size, GCD was ${g})`, confident: true};
+  }
+  return {lotSize: 65, source: `fallback default (GCD ${g} was outside plausible range — please verify and override if needed)`, confident: false};
+}
+
+
+// Rather than forcing each SELL leg to pair with a specific BUY leg by strike
+// (which breaks when legs are adjusted/rolled independently, split across
+// multiple fills, or a short is closed and re-opened at a new strike within
+// the same expiry), this groups ALL option legs by their EXPIRY and computes
+// the cycle's net cash flow directly: every BUY is a cash outflow, every SELL
+// is a cash inflow. The cycle's running P&L is the cumulative signed cash flow
+// for that expiry. This is robust to rolls, lot splits, and partial fills, and
+// is what actually matters for NAV reconstruction.
+// ============================================================
+function reconstructOptionCycles(spreadTrades, lotSize) {
+  lotSize = lotSize || 65;
+  const byExpiry = {};
+  spreadTrades.forEach(t => {
+    if (!t.isOption || !t.optionInfo) return;
+    // Key by expiry AND option type (PE/CE) so a real put spread and a real call
+    // spread on the same expiry are tracked as two separate cycles, never merged.
+    const key = t.optionInfo.expiry.getTime() + '_' + t.optionInfo.type;
+    if (!byExpiry[key]) byExpiry[key] = [];
+    byExpiry[key].push(t);
+  });
+
+  const cycles = [];
+  for (const key in byExpiry) {
+    const legs = byExpiry[key].sort((a,b) => a.date - b.date || (a.time||'').localeCompare(b.time||''));
+    const expiry = legs[0].optionInfo.expiry;
+    const optionType = legs[0].optionInfo.type; // 'PE' or 'CE'
+
+    // Net cash flow: SELL = +price*qty (credit received), BUY = -price*qty (debit paid)
+    let netCashFlow = 0;
+    let maxQtyOpen = 0; // track largest concurrent short qty to report "lot size" for display
+    const shortQty = {}; // strike -> open short qty
+    const longQty = {};  // strike -> open long qty
+    legs.forEach(t => {
+      const signed = (t.side === 'SELL' ? 1 : -1) * t.price * t.qty;
+      netCashFlow += signed;
+    });
+
+    // Determine if the expiry's position is still open: sum BUY qty vs SELL qty per strike;
+    // any strike with a non-zero net open quantity means the cycle isn't fully closed.
+    const netQtyByStrike = {};
+    legs.forEach(t => {
+      const k = t.optionInfo.strike;
+      netQtyByStrike[k] = (netQtyByStrike[k] || 0) + (t.side === 'SELL' ? -t.qty : t.qty);
+      // sign convention: SELL opens a short (-qty owed), BUY closes it back to 0 (or opens a long, +qty held)
+    });
+    const open = Object.values(netQtyByStrike).some(q => Math.abs(q) > 0.001);
+
+    // Net open exposure, split by side: shorts are strikes with negative net qty (sold more
+    // than bought back), longs are strikes with positive net qty (bought more than sold).
+    // Used to detect naked exposure (an open short with no offsetting open long) and lot
+    // quantity mismatches (open short qty != open long qty) in the CURRENT state only.
+    let netOpenShortQty = 0, netOpenLongQty = 0;
+    const openShortStrikes = [], openLongStrikes = [];
+    for (const strikeKey in netQtyByStrike) {
+      const q = netQtyByStrike[strikeKey];
+      if (q < -0.001) { netOpenShortQty += -q; openShortStrikes.push(Number(strikeKey)); }
+      else if (q > 0.001) { netOpenLongQty += q; openLongStrikes.push(Number(strikeKey)); }
+    }
+
+    const entryDate = legs[0].date;
+    const lastDate = legs[legs.length - 1].date;
+    // Lot count: for each strike, net SELL qty (the short side defines the spread's size).
+    // Multiple fills at the same strike/side (e.g. one order split into two executions)
+    // must be summed before comparing to lot size, not taken as independent maxima.
+    const sellQtyByStrike = {};
+    legs.filter(t => t.side === 'SELL').forEach(t => {
+      sellQtyByStrike[t.optionInfo.strike] = (sellQtyByStrike[t.optionInfo.strike] || 0) + t.qty;
+    });
+    const maxShortQty = Math.max(0, ...Object.values(sellQtyByStrike));
+    const lots = Math.round(maxShortQty / lotSize) || 1; // display only
+
+    cycles.push({
+      expiry,
+      optionType, // 'PE' (put spread, real) or 'CE' (call spread, real -- once it activates)
+      entryDate,
+      exitDate: open ? null : lastDate,
+      legCount: legs.length,
+      lots,
+      netCashFlow,        // positive = net credit/profit so far, negative = net debit/loss so far
+      pnl: open ? null : netCashFlow,
+      open,
+      strikes: Object.keys(netQtyByStrike).map(Number).sort((a,b)=>a-b),
+      netOpenShortQty, netOpenLongQty, openShortStrikes, openLongStrikes,
+      totalQty: maxShortQty, // total contract quantity sold short in this cycle (lots x lotSize)
+      // Total premium collected across ALL sell legs in this cycle (handles rolls/adjustments
+      // honestly, rather than assuming a single-day entry) -- used for the 3x-SL comparison.
+      entryCredit: legs.filter(t => t.side === 'SELL').reduce((s,t) => s + t.price * t.qty, 0),
+    });
+  }
+  return cycles.sort((a,b) => a.expiry - b.expiry);
+}
+
+// ============================================================
+// ASSET POSITION RECONSTRUCTION (average-cost basis)
+// ============================================================
+function reconstructPositions(assetTrades, sgbManualPrice) {
+  const positions = {}; // asset -> {units, costTotal, avgCost}
+  ['NIFTYBEES','LIQUIDCASE','BHARATBOND','GOLDBEES','SGB'].forEach(a => {
+    positions[a] = {units: 0, costTotal: 0, avgCost: 0};
+  });
+
+  const sortedTrades = assetTrades.filter(t => t.asset).sort((a,b) => a.date - b.date);
+  sortedTrades.forEach(t => {
+    const p = positions[t.asset];
+    if (!p) return;
+    const grossAmt = t.qty * t.price; // ignore charges for unit cost-basis simplicity
+    if (t.side === 'BUY') {
+      p.units += t.qty;
+      p.costTotal += grossAmt;
+    } else if (t.side === 'SELL') {
+      const fraction = p.units > 0 ? t.qty / p.units : 0;
+      p.costTotal -= p.costTotal * fraction;
+      p.units -= t.qty;
+    }
+    p.avgCost = p.units > 0 ? p.costTotal / p.units : 0;
+  });
+  return positions;
+}
+
+// ============================================================
+// NAV TIMELINE RECONSTRUCTION
+// Walks all asset trades chronologically and produces a daily NAV series
+// from the first trade date to the latest available price date.
+// ============================================================
+function buildNavTimeline(assetTrades, priceSeries, sgbManualPrice) {
+  const sorted = assetTrades.filter(t => t.asset).sort((a,b) => a.date - b.date);
+  if (sorted.length === 0) return [];
+
+  const startDate = sorted[0].date;
+  const endDate = latestDate(priceSeries['NIFTY50']) || new Date();
+
+  const units = {NIFTYBEES:0, LIQUIDCASE:0, BHARATBOND:0, GOLDBEES:0, SGB:0};
+  let tradeIdx = 0;
+  const timeline = [];
+
+  for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+    const cur = new Date(d);
+    // apply any trades that happened on this date
+    while (tradeIdx < sorted.length && sorted[tradeIdx].date.getTime() === cur.getTime()) {
+      const t = sorted[tradeIdx];
+      if (t.side === 'BUY') units[t.asset] += t.qty;
+      else if (t.side === 'SELL') units[t.asset] -= t.qty;
+      tradeIdx++;
+    }
+    const pNB = priceOn(priceSeries['NIFTYBEES'], cur) || 0;
+    const pLC = priceOn(priceSeries['LIQUIDCASE'], cur) || 0;
+    const pBB = priceOn(priceSeries['BHARATBOND'], cur) || 0;
+    const pGB = priceOn(priceSeries['GOLDBEES'], cur) || 0;
+    const pSGB = sgbManualPrice || 0;
+    const pN50 = priceOn(priceSeries['NIFTY50'], cur) || 0;
+
+    const nav = units.NIFTYBEES*pNB + units.LIQUIDCASE*pLC + units.BHARATBOND*pBB + units.GOLDBEES*pGB + units.SGB*pSGB;
+    timeline.push({
+      date: new Date(cur), nav,
+      nb: units.NIFTYBEES*pNB, lc: units.LIQUIDCASE*pLC, bb: units.BHARATBOND*pBB,
+      gb: units.GOLDBEES*pGB, sgb: units.SGB*pSGB, nifty50: pN50,
+    });
+  }
+  return timeline;
+}
+
+// ============================================================
+// WEEKLY RETURNS (Friday-to-Friday, or last available day each week)
+// ============================================================
+function buildWeeklyReturns(timeline) {
+  if (timeline.length === 0) return [];
+  const weeks = [];
+  let weekRows = [];
+  let curWeekKey = null;
+
+  function weekKeyOf(date) {
+    const d = new Date(date);
+    const day = d.getDay(); // 0=Sun..6=Sat
+    const diffToFri = (day >= 5) ? day - 5 : day + 2; // days since most recent Friday
+    const fri = new Date(d); fri.setDate(d.getDate() - diffToFri);
+    return fri.toDateString();
+  }
+
+  timeline.forEach(row => {
+    const wk = weekKeyOf(row.date);
+    if (wk !== curWeekKey) {
+      if (weekRows.length) weeks.push(weekRows);
+      weekRows = [];
+      curWeekKey = wk;
+    }
+    weekRows.push(row);
+  });
+  if (weekRows.length) weeks.push(weekRows);
+
+  const out = [];
+  let prevNav = null, prevNifty = null;
+  weeks.forEach(rows => {
+    const last = rows[rows.length - 1];
+    if (prevNav !== null) {
+      const stratRet = (last.nav / prevNav) - 1;
+      const niftyRet = (last.nifty50 / prevNifty) - 1;
+      out.push({weekEnd: last.date, stratRet, niftyRet, nav: last.nav});
+    }
+    prevNav = last.nav;
+    prevNifty = last.nifty50;
+  });
+  return out;
+}
+
+// ============================================================
+// MONTHLY RETURNS (calendar-month, for the year x month heatmap)
+// Returns a flat list of {year, month (0-11), stratRet, niftyRet} for every
+// calendar month boundary crossed by the timeline. The first partial month
+// (from inception to that month's end) is included using whatever days exist.
+// ============================================================
+function buildMonthlyReturns(timeline) {
+  if (timeline.length === 0) return [];
+  const months = {}; // 'YYYY-M' -> {rows: [...]}
+  timeline.forEach(row => {
+    const key = row.date.getFullYear() + '-' + row.date.getMonth();
+    if (!months[key]) months[key] = [];
+    months[key].push(row);
+  });
+  const keys = Object.keys(months).sort((a,b) => {
+    const [ya,ma] = a.split('-').map(Number), [yb,mb] = b.split('-').map(Number);
+    return ya - yb || ma - mb;
+  });
+
+  const out = [];
+  let prevNav = null, prevNifty = null;
+  keys.forEach(key => {
+    const rows = months[key];
+    const [year, month] = key.split('-').map(Number);
+    const last = rows[rows.length - 1];
+    if (prevNav !== null) {
+      out.push({
+        year, month,
+        stratRet: (last.nav / prevNav) - 1,
+        niftyRet: (last.nifty50 / prevNifty) - 1,
+      });
+    }
+    prevNav = last.nav;
+    prevNifty = last.nifty50;
+  });
+  return out;
+}
+
+// ============================================================
+// RULE DEVIATION CHECKS
+// ============================================================
+function checkRuleDeviations(cycles, positions, assetTrades, totalNavNow, lcPct, currentSpot, lotSize, paperCallEntries) {
+  const flags = [];
+
+  // 1. 3x premium stop-loss check (put spread), based on total premium collected across
+  // all sell legs in the cycle -- a defensible basis even when a cycle was rolled/adjusted
+  // mid-stream, though it is a convention rather than a precise per-leg comparison.
+  cycles.forEach(c => {
+    if (c.open || c.pnl === null) return;
+    const legLabel = c.optionType === 'CE' ? 'call' : 'put';
+    const cap3x = 3 * c.entryCredit;
+    if (c.pnl < -cap3x - 1) {
+      flags.push({
+        type: 'warn',
+        title: `3× stop-loss breached — ${legLabel} spread, expiry ${fmtDate(c.expiry)}`,
+        detail: `Loss of ₹${Math.abs(c.pnl).toLocaleString('en-IN',{maximumFractionDigits:0})} exceeds the 3× premium cap of ₹${cap3x.toLocaleString('en-IN',{maximumFractionDigits:0})} (₹${c.entryCredit.toLocaleString('en-IN',{maximumFractionDigits:0})} total premium collected across this cycle's sell legs, including any rolls/adjustments).`,
+      });
+    } else if (!c.open) {
+      flags.push({
+        type: 'ok',
+        title: `3× stop-loss — compliant (${legLabel} spread, expiry ${fmtDate(c.expiry)})`,
+        detail: `Realized P&L of ₹${c.pnl.toLocaleString('en-IN',{maximumFractionDigits:0})} stayed within the 3× premium cap of ₹${cap3x.toLocaleString('en-IN',{maximumFractionDigits:0})}.`,
+      });
+    }
+  });
+
+  // 2. LiquidCase 20% floor check
+  if (lcPct < 0.20 - 0.001) {
+    flags.push({
+      type: 'warn',
+      title: 'LiquidCase below 20% floor',
+      detail: `LiquidCase is currently ${(lcPct*100).toFixed(1)}% of total NAV, below the 20% floor. Per the rule, infuse from Bharat Bond first, then split any remaining shortfall between NiftyBees and Gold by relative appreciation since inception.`,
+    });
+  } else {
+    flags.push({
+      type: 'ok',
+      title: 'LiquidCase floor — compliant',
+      detail: `LiquidCase is at ${(lcPct*100).toFixed(1)}% of total NAV, above the 20% floor.`,
+    });
+  }
+
+  // 3. NiftyBees loss-protection: check any actual NiftyBees SELL against avg cost at time of sale
+  const nbSells = assetTrades.filter(t => t.asset === 'NIFTYBEES' && t.side === 'SELL');
+  if (nbSells.length === 0) {
+    flags.push({
+      type: 'info',
+      title: 'NiftyBees loss-protection — not yet tested',
+      detail: `No NiftyBees sell transactions found yet. This rule (never realize a loss vs running average cost) can only be checked once a sale occurs.`,
+    });
+  } else {
+    // Reconstruct avg cost just before each sell, in chronological order
+    const nbTrades = assetTrades.filter(t => t.asset === 'NIFTYBEES').sort((a,b)=>a.date-b.date);
+    let units = 0, costTotal = 0;
+    nbTrades.forEach(t => {
+      if (t.side === 'BUY') { units += t.qty; costTotal += t.qty * t.price; }
+      else {
+        const avgCost = units > 0 ? costTotal / units : 0;
+        if (t.price < avgCost - 0.01) {
+          flags.push({
+            type: 'warn',
+            title: `NiftyBees sold below average cost — ${fmtDate(t.date)}`,
+            detail: `Sold at ₹${t.price.toFixed(2)} vs average cost of ₹${avgCost.toFixed(2)}. This breaches the never-sell-at-a-loss rule.`,
+          });
+        } else {
+          flags.push({
+            type: 'ok',
+            title: `NiftyBees sale at/above cost — ${fmtDate(t.date)}`,
+            detail: `Sold at ₹${t.price.toFixed(2)} vs average cost of ₹${avgCost.toFixed(2)}.`,
+          });
+        }
+        const fraction = units > 0 ? t.qty / units : 0;
+        costTotal -= costTotal * fraction;
+        units -= t.qty;
+      }
+    });
+  }
+
+  // 4. Call spread status: check whether any REAL call (CE) cycles exist yet. While none
+  // do, the call leg is paper-only as expected; once real call trades appear in the
+  // Spread file, this flags it explicitly rather than continuing to assert "paper-only."
+  const realCallCycles = cycles.filter(c => c.optionType === 'CE');
+  if (realCallCycles.length === 0) {
+    flags.push({
+      type: 'ok',
+      title: 'Call spread — paper-only, as expected',
+      detail: `No call option (CE) transactions found in the Spread file, consistent with the call leg remaining a paper trade at this capital scale.`,
+    });
+  } else {
+    flags.push({
+      type: 'info',
+      title: `Call spread — REAL trades detected (${realCallCycles.length} cycle${realCallCycles.length>1?'s':''})`,
+      detail: `Real call option transactions are now present in the Spread file. The call leg has moved from paper to live execution — paper-call manual entries no longer apply to these expiries.`,
+    });
+  }
+  if (paperCallEntries) {
+    cycles.filter(c => c.open && c.optionType === 'PE').forEach(c => {
+      const ekey = c.expiry instanceof Date
+        ? c.expiry.getFullYear() + '-' + String(c.expiry.getMonth()+1).padStart(2,'0') + '-' + String(c.expiry.getDate()).padStart(2,'0')
+        : null;
+      const pc = ekey ? paperCallEntries[ekey] : null;
+      if (pc && pc.entryCredit != null && pc.currentDebit != null) {
+        const pnl = pc.entryCredit - pc.currentDebit;
+        const cap3x = 3 * pc.entryCredit;
+        if (pnl < -cap3x - 1) {
+          flags.push({
+            type: 'warn',
+            title: `Paper call spread — 3× cap breached (manual entry, expiry ${fmtDate(c.expiry)})`,
+            detail: `Manually entered paper loss of ₹${Math.abs(pnl).toLocaleString('en-IN',{maximumFractionDigits:0})} exceeds the 3× premium cap of ₹${cap3x.toLocaleString('en-IN',{maximumFractionDigits:0})} (₹${pc.entryCredit.toLocaleString('en-IN',{maximumFractionDigits:0})} entry credit). This is reference-only — no real trade or NAV impact, but worth knowing if/when you do execute it for real.`,
+          });
+        } else {
+          flags.push({
+            type: 'info',
+            title: `Paper call spread — manual entry on file (expiry ${fmtDate(c.expiry)})`,
+            detail: `Entered paper P&L of ₹${pnl.toLocaleString('en-IN',{maximumFractionDigits:0})}, within the 3× premium cap of ₹${cap3x.toLocaleString('en-IN',{maximumFractionDigits:0})}. Reference only — not a real trade, no NAV impact.`,
+          });
+        }
+      }
+    });
+  }
+
+  // 5. Lot-sizing formula check: open PUT cycle's lots vs floor(NAV / (7% x spot x lotSize)).
+  // This formula is specifically the put-spread sizing rule -- the call leg (once real)
+  // has its own separate sizing rule (25% of NiftyBees value), checked independently.
+  const openPutCycle = cycles.find(c => c.open && c.optionType === 'PE');
+  if (openPutCycle && currentSpot && totalNavNow) {
+    const perLotCapital = 0.07 * currentSpot * lotSize;
+    const expectedLots = Math.max(1, Math.floor(totalNavNow / perLotCapital));
+    if (openPutCycle.lots !== expectedLots) {
+      flags.push({
+        type: 'warn',
+        title: 'Put spread lot sizing deviates from formula',
+        detail: `Current open put cycle uses ${openPutCycle.lots} lot(s); the 7%-of-NAV formula against today's NAV (₹${totalNavNow.toLocaleString('en-IN',{maximumFractionDigits:0})}) and spot (₹${currentSpot.toLocaleString('en-IN',{maximumFractionDigits:0})}) implies ${expectedLots} lot(s).`,
+      });
+    } else {
+      flags.push({
+        type: 'ok',
+        title: 'Put spread lot sizing — compliant',
+        detail: `${openPutCycle.lots} lot(s) matches the 7%-of-NAV formula against today's NAV and spot.`,
+      });
+    }
+  }
+
+  // 6. Naked leg / lot-quantity-mismatch check (current open-cycle state only, both put and
+  // call cycles checked, labeled by their actual option type).
+  const LOT_SIZE = lotSize || 65;
+  const MISMATCH_TOLERANCE = LOT_SIZE; // flag only if short/long qty differ by more than 1 lot
+  cycles.filter(c => c.open).forEach(c => {
+    const legLabel = c.optionType === 'CE' ? 'call' : 'put';
+    const netShort = c.netOpenShortQty;
+    const netLong = c.netOpenLongQty;
+    if (netShort > 0.001 && netLong < 0.001) {
+      flags.push({
+        type: 'warn',
+        title: `Naked short ${legLabel} — expiry ${fmtDate(c.expiry)}`,
+        detail: `${(netShort/LOT_SIZE).toFixed(2)} lot(s) sold at strike(s) ${c.openShortStrikes.join('/')} with no offsetting long leg currently open. This is a naked short, not a defined-risk spread — loss is uncapped on the downside.`,
+      });
+    } else if (netLong > 0.001 && netShort < 0.001) {
+      flags.push({
+        type: 'warn',
+        title: `Naked long ${legLabel} — expiry ${fmtDate(c.expiry)}`,
+        detail: `${(netLong/LOT_SIZE).toFixed(2)} lot(s) bought at strike(s) ${c.openLongStrikes.join('/')} with no offsetting short leg currently open. This is an unhedged long, not a credit spread, and changes the cycle's risk/cost profile from what the rule expects.`,
+      });
+    } else if (netShort > 0.001 && netLong > 0.001 && Math.abs(netShort - netLong) > MISMATCH_TOLERANCE - 0.001) {
+      flags.push({
+        type: 'warn',
+        title: `Lot quantity mismatch — ${legLabel} spread, expiry ${fmtDate(c.expiry)}`,
+        detail: `Open short qty (${netShort}) and open long qty (${netLong}) differ by ${Math.abs(netShort-netLong)} units (>${MISMATCH_TOLERANCE/LOT_SIZE} lot). The spread is only partially hedged at current size — ${(Math.max(netShort,netLong)-Math.min(netShort,netLong))/LOT_SIZE} lot(s) of one leg has no matching opposite leg.`,
+      });
+    } else if (netShort > 0.001 && netLong > 0.001) {
+      flags.push({
+        type: 'ok',
+        title: `Spread structure intact — ${legLabel} spread, expiry ${fmtDate(c.expiry)}`,
+        detail: `Open short (${netShort} units) and long (${netLong} units) legs match within tolerance — a clean defined-risk spread.`,
+      });
+    }
+  });
+
+  return flags;
+}
+
+
+// ============================================================
+// STATE
+// ============================================================
+let STATE = {
+  spreadTrades: null,
+  assetTrades: null,
+  priceSeries: null,
+  sgbPrice: null,
+  lotSizeOverride: null,
+  fileNames: {spread: null, assets: null, price: null},
+};
+let PAPER_CALL_ENTRIES = {}; // expiryKey -> {strikes, lots, entryCredit, currentDebit, lastUpdated}
+
+const COLORS = {
+  amber: '#AE7128', sage: '#52735A', brick: '#9C3B2E', ink: '#181C2A', ink3: '#8B8C93',
+};
+
+// ============================================================
+// STORAGE HELPERS
+// ============================================================
+async function saveStateToStorage() {
+  try {
+    const payload = {
+      spreadTrades: STATE.spreadTrades,
+      assetTrades: STATE.assetTrades,
+      priceSeriesRaw: STATE.priceSeries,
+      sgbPrice: STATE.sgbPrice,
+      fileNames: STATE.fileNames,
+      savedAt: new Date().toISOString(),
+    };
+    await window.storage.set('tracker-state', JSON.stringify(payload));
+  } catch (e) {
+    console.error('Storage save failed:', e);
+  }
+}
+
+async function loadStateFromStorage() {
+  try {
+    const result = await window.storage.get('tracker-state');
+    if (!result) return null;
+    const payload = JSON.parse(result.value);
+    // revive date strings back into Date objects
+    const reviveDates = (arr) => arr.map(t => {
+      const copy = {...t};
+      if (copy.date) copy.date = new Date(copy.date);
+      if (copy.optionInfo && copy.optionInfo.expiry) copy.optionInfo = {...copy.optionInfo, expiry: new Date(copy.optionInfo.expiry)};
+      return copy;
+    });
+    payload.spreadTrades = reviveDates(payload.spreadTrades || []);
+    payload.assetTrades = reviveDates(payload.assetTrades || []);
+    const revivedSeries = {};
+    for (const asset in payload.priceSeriesRaw) {
+      revivedSeries[asset] = payload.priceSeriesRaw[asset].map(p => ({date: new Date(p.date), close: p.close}));
+    }
+    payload.priceSeries = revivedSeries;
+    return payload;
+  } catch (e) {
+    console.error('Storage load failed:', e);
+    return null;
+  }
+}
+
+async function saveSgbPrice(price) {
+  try {
+    await window.storage.set('sgb-price', JSON.stringify({price, savedAt: new Date().toISOString()}));
+  } catch (e) { console.error(e); }
+}
+
+async function loadSgbPrice() {
+  try {
+    const result = await window.storage.get('sgb-price');
+    if (!result) return null;
+    return JSON.parse(result.value);
+  } catch (e) { return null; }
+}
+
+async function saveLotSizeOverride(lotSize) {
+  try {
+    await window.storage.set('lot-size-override', JSON.stringify({lotSize, savedAt: new Date().toISOString()}));
+  } catch (e) { console.error(e); }
+}
+
+async function loadLotSizeOverride() {
+  try {
+    const result = await window.storage.get('lot-size-override');
+    if (!result) return null;
+    return JSON.parse(result.value);
+  } catch (e) { return null; }
+}
+
+// ============================================================
+// MANUAL PAPER CALL SPREAD ENTRIES
+// Keyed by put-cycle expiry (YYYY-MM-DD string). Each entry: {strikes, lots,
+// entryCredit, currentDebit, lastUpdated}. P&L = entryCredit - currentDebit.
+// Purely informational -- never affects NAV, equity curve, or any real position.
+// ============================================================
+async function savePaperCallEntries(entries) {
+  try {
+    await window.storage.set('paper-call-entries', JSON.stringify(entries));
+  } catch (e) { console.error(e); }
+}
+
+async function loadPaperCallEntries() {
+  try {
+    const result = await window.storage.get('paper-call-entries');
+    if (!result) return {};
+    return JSON.parse(result.value);
+  } catch (e) { return {}; }
+}
+
+function expiryKey(expiry) {
+  const d = new Date(expiry);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+// ============================================================
+// UPLOAD HANDLING
+// ============================================================
+function setupUploadCard(cardId, fileInputId, nameId, statusId, onParsed) {
+  const card = document.getElementById(cardId);
+  const input = document.getElementById(fileInputId);
+  const nameEl = document.getElementById(nameId);
+  const statusEl = document.getElementById(statusId);
+
+  input.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const rows = readWorkbookFromArrayBuffer(buf);
+      onParsed(rows, file.name);
+      nameEl.textContent = file.name;
+      statusEl.textContent = '✓ Parsed';
+      card.classList.add('filled');
+      checkBuildReady();
+    } catch (err) {
+      statusEl.textContent = '✗ ' + err.message;
+      console.error(err);
+    }
+  });
+}
+
+function checkBuildReady() {
+  const btn = document.getElementById('buildBtn');
+  btn.disabled = !(STATE.spreadTrades && STATE.assetTrades && STATE.priceSeries);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+window.addEventListener('DOMContentLoaded', async () => {
+  setupUploadCard('card-spread', 'file-spread', 'name-spread', 'status-spread', (rows, name) => {
+    STATE.spreadTrades = parseTradeSheet(rows);
+    STATE.fileNames.spread = name;
+  });
+  setupUploadCard('card-assets', 'file-assets', 'name-assets', 'status-assets', (rows, name) => {
+    STATE.assetTrades = parseTradeSheet(rows);
+    STATE.fileNames.assets = name;
+  });
+  setupUploadCard('card-price', 'file-price', 'name-price', 'status-price', (rows, name) => {
+    STATE.priceSeries = parsePriceSheet(rows);
+    STATE.fileNames.price = name;
+  });
+
+  document.getElementById('sgbSaveBtn').addEventListener('click', async () => {
+    const val = parseFloat(document.getElementById('sgbPriceInput').value);
+    if (!val || val <= 0) return;
+    STATE.sgbPrice = val;
+    await saveSgbPrice(val);
+    document.getElementById('sgbSavedLabel').textContent = `✓ Saved ₹${val.toLocaleString('en-IN')}`;
+  });
+
+  document.getElementById('lotSizeSaveBtn').addEventListener('click', async () => {
+    const raw = document.getElementById('lotSizeInput').value;
+    if (raw === '' || raw == null) {
+      STATE.lotSizeOverride = null;
+      await saveLotSizeOverride(null);
+      document.getElementById('lotSizeSavedLabel').textContent = '✓ Cleared — will auto-detect';
+      return;
+    }
+    const val = parseInt(raw, 10);
+    if (!val || val <= 0) return;
+    STATE.lotSizeOverride = val;
+    await saveLotSizeOverride(val);
+    document.getElementById('lotSizeSavedLabel').textContent = `✓ Saved ${val}`;
+  });
+
+  document.getElementById('buildBtn').addEventListener('click', async () => {
+    if (!STATE.sgbPrice) {
+      const val = parseFloat(document.getElementById('sgbPriceInput').value);
+      if (val > 0) { STATE.sgbPrice = val; await saveSgbPrice(val); }
+    }
+    await saveStateToStorage();
+    renderDashboard();
+  });
+
+  document.getElementById('rebuildBtn').addEventListener('click', () => {
+    document.getElementById('dashboard').style.display = 'none';
+    document.getElementById('uploadGate').style.display = 'block';
+  });
+
+  document.getElementById('clearSavedBtn').addEventListener('click', async () => {
+    try {
+      await window.storage.delete('tracker-state');
+    } catch (e) {}
+    document.getElementById('loadSavedBtn').style.display = 'none';
+    document.getElementById('clearSavedBtn').style.display = 'none';
+    document.getElementById('uploadStatus').textContent = 'Saved data cleared.';
+  });
+
+  // Load any previously saved SGB price
+  const savedSgb = await loadSgbPrice();
+  if (savedSgb) {
+    document.getElementById('sgbPriceInput').value = savedSgb.price;
+    document.getElementById('sgbSavedLabel').textContent = `✓ Saved ₹${savedSgb.price.toLocaleString('en-IN')} (${fmtDate(new Date(savedSgb.savedAt))})`;
+    STATE.sgbPrice = savedSgb.price;
+  }
+
+  // Load any previously saved lot size override
+  const savedLotSize = await loadLotSizeOverride();
+  if (savedLotSize && savedLotSize.lotSize) {
+    document.getElementById('lotSizeInput').value = savedLotSize.lotSize;
+    document.getElementById('lotSizeSavedLabel').textContent = `✓ Saved ${savedLotSize.lotSize} (${fmtDate(new Date(savedLotSize.savedAt))})`;
+    STATE.lotSizeOverride = savedLotSize.lotSize;
+  }
+
+  // Load any previously saved manual paper call-spread entries
+  PAPER_CALL_ENTRIES = await loadPaperCallEntries();
+
+  // Offer to load previously saved trade/price data
+  const saved = await loadStateFromStorage();
+  if (saved && saved.spreadTrades && saved.spreadTrades.length) {
+    document.getElementById('loadSavedBtn').style.display = 'inline-block';
+    document.getElementById('clearSavedBtn').style.display = 'inline-block';
+    document.getElementById('uploadStatus').textContent =
+      `Found saved data from ${fmtDate(new Date(saved.savedAt))} (files: ${saved.fileNames.spread||'?'}, ${saved.fileNames.assets||'?'}, ${saved.fileNames.price||'?'})`;
+
+    document.getElementById('loadSavedBtn').addEventListener('click', () => {
+      STATE.spreadTrades = saved.spreadTrades;
+      STATE.assetTrades = saved.assetTrades;
+      STATE.priceSeries = saved.priceSeries;
+      STATE.fileNames = saved.fileNames;
+      if (saved.sgbPrice) STATE.sgbPrice = saved.sgbPrice;
+      renderDashboard();
+    });
+  }
+});
+
+// ============================================================
+// RENDER ORCHESTRATION
+// ============================================================
+let CHARTS = {};
+
+function renderDashboard() {
+  const {spreadTrades, assetTrades, priceSeries, sgbPrice} = STATE;
+  const lotInfo = detectLotSize(spreadTrades, STATE.lotSizeOverride);
+  const lotSize = lotInfo.lotSize;
+  const cycles = reconstructOptionCycles(spreadTrades, lotSize);
+  const positions = reconstructPositions(assetTrades, sgbPrice);
+  const timeline = buildNavTimeline(assetTrades, priceSeries, sgbPrice);
+  const weekly = buildWeeklyReturns(timeline);
+  const monthly = buildMonthlyReturns(timeline);
+
+  if (timeline.length === 0) {
+    document.getElementById('uploadError').style.display = 'block';
+    document.getElementById('uploadError').textContent = 'Could not build a timeline — check that your Assets file has at least one recognized trade.';
+    return;
+  }
+
+  const last = timeline[timeline.length - 1];
+  const first = timeline[0];
+  const lcPct = last.lc / last.nav;
+  const seedDate = first.date;
+  const daysLive = Math.round((last.date - seedDate) / 86400000);
+
+  document.getElementById('uploadGate').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  document.getElementById('topbarMeta').innerHTML =
+    `Live since <b>${fmtDate(seedDate)}</b> · ${daysLive} days · updated through <b>${fmtDate(last.date)}</b> · lot size <b>${lotSize}</b>`;
+
+  renderKPIs(timeline, weekly);
+  renderCycle(cycles, last, positions, lotSize);
+  renderEquityChart(timeline);
+  renderMonthlyHeatmap(monthly);
+  renderAllocation(last, positions, sgbPrice);
+  renderPnlAttribution(cycles, positions, assetTrades, last);
+  renderPmsInsights(timeline, cycles, daysLive);
+  renderFlags(cycles, positions, assetTrades, last, lcPct, lotSize);
+  renderLedger(cycles, assetTrades);
+  renderHealth(timeline, cycles, daysLive, lotInfo);
+}
+
+function fmtPct(v, dp=2) { return (v>=0?'+':'') + (v*100).toFixed(dp) + '%'; }
+function fmtINR(v) { return '₹' + Math.round(v).toLocaleString('en-IN'); }
+
+// ============================================================
+// §A LIVE STATE
+// ============================================================
+function renderKPIs(timeline, weekly) {
+  const first = timeline[0], last = timeline[timeline.length - 1];
+  const stratRet = (last.nav / first.nav) - 1;
+  const niftyRet = (last.nifty50 / first.nifty50) - 1;
+  const excess = stratRet - niftyRet;
+
+  let peak = -Infinity, maxDD = 0;
+  let niftyPeak = -Infinity, niftyMaxDD = 0;
+  timeline.forEach(r => {
+    peak = Math.max(peak, r.nav); maxDD = Math.min(maxDD, r.nav/peak - 1);
+    niftyPeak = Math.max(niftyPeak, r.nifty50); niftyMaxDD = Math.min(niftyMaxDD, r.nifty50/niftyPeak - 1);
+  });
+
+  const kpis = [
+    {l:'Total NAV', v: fmtINR(last.nav), cls:''},
+    {l:'Since Inception', v: fmtPct(stratRet), cls: stratRet>=0?'pos':'neg'},
+    {l:'Nifty 50, Same Window', v: fmtPct(niftyRet), cls: niftyRet>=0?'pos':'neg'},
+    {l:'Excess vs Nifty', v: fmtPct(excess), cls: excess>=0?'pos':'neg'},
+    {l:'Max Drawdown (Strategy)', v: fmtPct(maxDD), cls:'neg'},
+    {l:'Max Drawdown (Nifty 50)', v: fmtPct(niftyMaxDD), cls:'neg'},
+  ];
+  document.getElementById('kpiGrid').innerHTML = kpis.map(k =>
+    `<div class="kpi"><div class="kl">${k.l}</div><div class="kv ${k.cls}">${k.v}</div></div>`
+  ).join('');
+}
+
+// ============================================================
+// §B CURRENT CYCLE
+// ============================================================
+function renderCycle(cycles, last, positions, lotSize) {
+  const openPuts = cycles.filter(c => c.open && c.optionType === 'PE').sort((a,b)=>a.expiry-b.expiry);
+  const openCalls = cycles.filter(c => c.open && c.optionType === 'CE').sort((a,b)=>a.expiry-b.expiry);
+  const closed = cycles.filter(c => !c.open).sort((a,b)=>b.exitDate-a.exitDate);
+  let html = '';
+
+  if (openPuts.length) {
+    openPuts.forEach(c => {
+      const dte = Math.round((c.expiry - last.date) / 86400000);
+      html += `<div class="chartbox" style="margin-top:0;margin-bottom:16px;">
+        <div class="cb-cap">Open put position — expiry ${fmtDate(c.expiry)} (${dte} days to expiry)</div>
+        <table><tbody>
+          <tr><td class="label">Strikes</td><td>${c.strikes.join(' / ')}</td></tr>
+          <tr><td class="label">Lots</td><td>${c.lots}</td></tr>
+          <tr><td class="label">Net premium collected so far</td><td class="${c.netCashFlow>=0?'pos':'neg'}">${fmtINR(c.netCashFlow)}</td></tr>
+        </tbody></table>
+      </div>`;
+
+      // A real call cycle on the SAME expiry takes priority over the manual paper form --
+      // once the call spread actually executes, the paper-entry box for that expiry retires.
+      const matchingCall = openCalls.find(cc => cc.expiry.getTime() === c.expiry.getTime());
+      if (matchingCall) {
+        const dteC = Math.round((matchingCall.expiry - last.date) / 86400000);
+        html += `<div class="chartbox" style="margin-top:0;margin-bottom:16px;border-color:var(--sage-bd);">
+          <div class="cb-cap">Open call position (real) — expiry ${fmtDate(matchingCall.expiry)} (${dteC} days to expiry) <span class="pill sage" style="margin-left:8px;">EXECUTED</span></div>
+          <table><tbody>
+            <tr><td class="label">Strikes</td><td>${matchingCall.strikes.join(' / ')}</td></tr>
+            <tr><td class="label">Lots</td><td>${matchingCall.lots}</td></tr>
+            <tr><td class="label">Net premium collected so far</td><td class="${matchingCall.netCashFlow>=0?'pos':'neg'}">${fmtINR(matchingCall.netCashFlow)}</td></tr>
+          </tbody></table>
+        </div>`;
+      } else {
+        const ekey = expiryKey(c.expiry);
+        const pc = PAPER_CALL_ENTRIES[ekey] || {};
+        const pcPnl = (pc.entryCredit != null && pc.currentDebit != null) ? pc.entryCredit - pc.currentDebit : null;
+
+        html += `<div class="chartbox" style="margin-top:0;margin-bottom:16px;border-color:var(--amber-bd);">
+          <div class="cb-cap">Call spread (paper) — manual entry, expiry ${fmtDate(c.expiry)} <span class="pill amber" style="margin-left:8px;">NOT EXECUTED — reference only</span></div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:${pcPnl!=null?'14px':'0'};">
+            <div><label style="font-size:11px;color:var(--ink3);display:block;margin-bottom:4px;">Strikes (optional)</label>
+              <input type="text" class="pcInput" data-ekey="${ekey}" data-field="strikes" value="${pc.strikes||''}" placeholder="e.g. 24500/24700" style="width:140px;padding:6px 9px;border:1px solid var(--line2);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12.5px;"></div>
+            <div><label style="font-size:11px;color:var(--ink3);display:block;margin-bottom:4px;">Lots</label>
+              <input type="number" class="pcInput" data-ekey="${ekey}" data-field="lots" value="${pc.lots||''}" placeholder="${c.lots}" style="width:70px;padding:6px 9px;border:1px solid var(--line2);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12.5px;"></div>
+            <div><label style="font-size:11px;color:var(--ink3);display:block;margin-bottom:4px;">Entry credit (₹)</label>
+              <input type="number" class="pcInput" data-ekey="${ekey}" data-field="entryCredit" value="${pc.entryCredit!=null?pc.entryCredit:''}" placeholder="0" style="width:100px;padding:6px 9px;border:1px solid var(--line2);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12.5px;"></div>
+            <div><label style="font-size:11px;color:var(--ink3);display:block;margin-bottom:4px;">Current/exit debit (₹)</label>
+              <input type="number" class="pcInput" data-ekey="${ekey}" data-field="currentDebit" value="${pc.currentDebit!=null?pc.currentDebit:''}" placeholder="0" style="width:120px;padding:6px 9px;border:1px solid var(--line2);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12.5px;"></div>
+            <button class="btn btn-ghost pcSaveBtn" data-ekey="${ekey}" style="padding:7px 16px;">Save</button>
+            <span class="pcSavedLabel" data-ekey="${ekey}" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--sage);"></span>
+          </div>
+          ${pcPnl != null ? `<div style="font-family:'JetBrains Mono',monospace;font-size:13px;">Paper P&L: <b class="${pcPnl>=0?'pos':'neg'}">${fmtINR(pcPnl)}</b>${pc.lastUpdated ? ` <span style="color:var(--ink3);font-size:11px;">(updated ${fmtDate(new Date(pc.lastUpdated))})</span>` : ''}</div>` : ''}
+        </div>`;
+      }
+    });
+  } else {
+    html += `<div class="chartbox" style="margin-top:0;"><div class="cb-cap">No open put-spread position detected</div></div>`;
+  }
+
+  // Any open call cycle with NO matching open put on the same expiry (unusual, but possible
+  // if the put already closed while the call is still running) gets shown on its own too.
+  openCalls.filter(cc => !openPuts.some(c => c.expiry.getTime() === cc.expiry.getTime())).forEach(cc => {
+    const dteC = Math.round((cc.expiry - last.date) / 86400000);
+    html += `<div class="chartbox" style="margin-top:0;margin-bottom:16px;border-color:var(--sage-bd);">
+      <div class="cb-cap">Open call position (real) — expiry ${fmtDate(cc.expiry)} (${dteC} days to expiry) <span class="pill sage" style="margin-left:8px;">EXECUTED</span></div>
+      <table><tbody>
+        <tr><td class="label">Strikes</td><td>${cc.strikes.join(' / ')}</td></tr>
+        <tr><td class="label">Lots</td><td>${cc.lots}</td></tr>
+        <tr><td class="label">Net premium collected so far</td><td class="${cc.netCashFlow>=0?'pos':'neg'}">${fmtINR(cc.netCashFlow)}</td></tr>
+      </tbody></table>
+    </div>`;
+  });
+
+  if (closed.length) {
+    const c = closed[0];
+    const typeLabel = c.optionType === 'CE' ? 'call' : 'put';
+    html += `<div class="footNote">Most recently closed cycle (${typeLabel}): expiry ${fmtDate(c.expiry)}, P&L ${fmtINR(c.pnl)} (${c.pnl>=0?'profit':'loss'}).</div>`;
+  }
+
+  document.getElementById('cycleContent').innerHTML = html;
+
+  // Wire up save buttons for manual paper-call entries
+  document.querySelectorAll('.pcSaveBtn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const ekey = btn.dataset.ekey;
+      const container = btn.closest('.chartbox');
+      const fields = container.querySelectorAll('.pcInput');
+      const entry = PAPER_CALL_ENTRIES[ekey] || {};
+      fields.forEach(f => {
+        const field = f.dataset.field;
+        if (field === 'strikes') entry.strikes = f.value.trim();
+        else entry[field] = f.value === '' ? null : parseFloat(f.value);
+      });
+      entry.lastUpdated = new Date().toISOString();
+      PAPER_CALL_ENTRIES[ekey] = entry;
+      await savePaperCallEntries(PAPER_CALL_ENTRIES);
+      // Re-render the full dashboard so §F's flags also reflect this update, not just §B.
+      // (renderDashboard re-derives everything from STATE, which hasn't changed --
+      // only PAPER_CALL_ENTRIES has -- so this is safe and keeps every section in sync.)
+      renderDashboard();
+    });
+  });
+}
+
+// ============================================================
+// §C EQUITY CURVE
+// ============================================================
+function renderEquityChart(timeline) {
+  const labels = timeline.map(r => fmtDate(r.date, {short:true}));
+  const navSeed = timeline[0].nav;
+  const niftySeed = timeline[0].nifty50;
+  const stratNorm = timeline.map(r => r.nav / navSeed);
+  const niftyNorm = timeline.map(r => r.nifty50 / niftySeed);
+
+  if (CHARTS.equity) CHARTS.equity.destroy();
+  CHARTS.equity = new Chart(document.getElementById('equityChart'), {
+    type: 'line',
+    data: {labels, datasets: [
+      {label:'Strategy', data: stratNorm, borderColor: COLORS.sage, backgroundColor:'transparent', borderWidth:2.2, pointRadius:0, tension:0.1},
+      {label:'Nifty 50', data: niftyNorm, borderColor: COLORS.ink3, backgroundColor:'transparent', borderWidth:1.4, pointRadius:0, tension:0.1, borderDash:[3,3]},
+    ]},
+    options: {responsive:true, interaction:{mode:'index',intersect:false},
+      scales:{ y:{ticks:{callback:v=>v.toFixed(2)+'x'}, grid:{color:'#E5E0D2'}}, x:{ticks:{maxTicksLimit:10}, grid:{display:false}} },
+      plugins:{legend:{position:'top',align:'end'}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.parsed.y.toFixed(3)+'x'}}}}
+  });
+}
+
+// ============================================================
+// §D MONTHLY RETURNS HEATMAP
+// Calendar table: rows = years, columns = Jan-Dec. Each cell shows that
+// month's STRATEGY return, color-shaded green/red by magnitude. A compact
+// Nifty 50 comparison table sits below for the same months.
+// ============================================================
+function colorForReturn(pct) {
+  // pct is a plain number, e.g. 5.2 for +5.2%. Shade intensity scales with magnitude,
+  // capped so a single outlier month doesn't wash out the rest of the heatmap.
+  if (pct == null || isNaN(pct)) return {bg: '#EFEADD', fg: 'var(--ink3)'};
+  const capped = Math.max(-10, Math.min(10, pct));
+  if (capped >= 0) {
+    const t = capped / 10; // 0..1
+    const bg = `rgba(82,115,90,${0.12 + t*0.55})`;
+    return {bg, fg: t > 0.45 ? '#fff' : 'var(--ink)'};
+  } else {
+    const t = Math.abs(capped) / 10;
+    const bg = `rgba(156,59,46,${0.12 + t*0.55})`;
+    return {bg, fg: t > 0.45 ? '#fff' : 'var(--ink)'};
+  }
+}
+
+function renderMonthlyHeatmap(monthly) {
+  const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const years = [...new Set(monthly.map(m => m.year))].sort();
+  const byYearMonth = {};
+  monthly.forEach(m => { byYearMonth[m.year+'-'+m.month] = m; });
+
+  // Strategy heatmap
+  let html = '<table style="border-collapse:separate;border-spacing:3px;"><thead><tr><th style="border-bottom:none;"></th>';
+  MONTH_NAMES.forEach(mn => html += `<th style="text-align:center;border-bottom:none;">${mn}</th>`);
+  html += '<th style="text-align:center;border-bottom:none;">Year</th></tr></thead><tbody>';
+  years.forEach(y => {
+    html += `<tr><td class="label" style="font-family:'JetBrains Mono',monospace;">${y}</td>`;
+    let yearCompound = 1; let any = false;
+    for (let m = 0; m < 12; m++) {
+      const cell = byYearMonth[y+'-'+m];
+      if (cell) { yearCompound *= (1 + cell.stratRet); any = true; }
+      const pct = cell ? cell.stratRet * 100 : null;
+      const {bg, fg} = colorForReturn(pct);
+      html += `<td style="text-align:center;background:${bg};color:${fg};border-radius:3px;border-bottom:none;padding:9px 6px;font-family:'JetBrains Mono',monospace;font-size:11.5px;">${pct!=null ? pct.toFixed(1)+'%' : '—'}</td>`;
+    }
+    const yearRet = any ? (yearCompound - 1) * 100 : null;
+    const {bg, fg} = colorForReturn(yearRet);
+    html += `<td style="text-align:center;background:${bg};color:${fg};border-radius:3px;border-bottom:none;padding:9px 6px;font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:600;">${yearRet!=null ? yearRet.toFixed(1)+'%' : '—'}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('monthlyHeatmap').innerHTML = html;
+
+  // Compact Nifty 50 comparison table below
+  let rows = '<table><thead><tr><th>Month</th><th>Strategy</th><th>Nifty 50</th><th>Excess</th></tr></thead><tbody>';
+  monthly.slice().reverse().forEach(m => {
+    const excess = m.stratRet - m.niftyRet;
+    rows += `<tr><td class="label">${MONTH_NAMES[m.month]} ${m.year}</td><td class="${m.stratRet>=0?'pos':'neg'}">${fmtPct(m.stratRet)}</td><td class="${m.niftyRet>=0?'pos':'neg'}">${fmtPct(m.niftyRet)}</td><td class="${excess>=0?'pos':'neg'}">${fmtPct(excess)}</td></tr>`;
+  });
+  rows += '</tbody></table>';
+  document.getElementById('weeklyTableWrap').innerHTML = rows;
+}
+
+// ============================================================
+// §E ALLOCATION
+// ============================================================
+function renderAllocation(last, positions, sgbPrice) {
+  const buckets = [
+    {name:'NiftyBees', v: last.nb, color: COLORS.amber},
+    {name:'LiquidCase', v: last.lc, color: COLORS.sage},
+    {name:'Bharat Bond', v: last.bb, color: '#9C8A78'},
+    {name:'Gold (GoldBees)', v: last.gb, color: '#C9A85C'},
+    {name:'SGB (manual price)', v: last.sgb, color: '#8B7355'},
+  ];
+  const total = buckets.reduce((s,b)=>s+b.v, 0);
+
+  let html = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;">';
+  html += '<div class="chartbox" style="margin-top:0;"><div class="cb-cap">Allocation by value</div><canvas id="allocChart" height="180"></canvas></div>';
+  html += '<table><thead><tr><th>Asset</th><th>Value</th><th>% of NAV</th><th>Units</th><th>Avg Cost</th><th>Current Price</th><th>Unrealized P&L</th></tr></thead><tbody>';
+  const posMap = {'NiftyBees':'NIFTYBEES','LiquidCase':'LIQUIDCASE','Bharat Bond':'BHARATBOND','Gold (GoldBees)':'GOLDBEES','SGB (manual price)':'SGB'};
+  let totalUnrealized = 0;
+  buckets.forEach(b => {
+    const p = positions[posMap[b.name]];
+    const currentPrice = p.units > 0 ? b.v / p.units : 0;
+    const unrealizedPnl = p.units > 0 ? b.v - p.costTotal : 0;
+    totalUnrealized += unrealizedPnl;
+    html += `<tr><td class="label">${b.name}</td><td>${fmtINR(b.v)}</td><td>${(b.v/total*100).toFixed(1)}%</td><td>${p.units.toFixed(2)}</td><td>${fmtINR(p.avgCost)}</td><td>${fmtINR(currentPrice)}</td><td class="${unrealizedPnl>=0?'pos':'neg'}">${p.units>0?fmtINR(unrealizedPnl):'—'}</td></tr>`;
+  });
+  html += `<tr class="hl"><td class="label">Total NAV</td><td>${fmtINR(total)}</td><td>100.0%</td><td></td><td></td><td></td><td class="${totalUnrealized>=0?'pos':'neg'}">${fmtINR(totalUnrealized)}</td></tr>`;
+  html += '</tbody></table></div>';
+  document.getElementById('allocContent').innerHTML = html;
+
+  if (CHARTS.alloc) CHARTS.alloc.destroy();
+  CHARTS.alloc = new Chart(document.getElementById('allocChart'), {
+    type:'doughnut',
+    data:{labels: buckets.map(b=>b.name), datasets:[{data: buckets.map(b=>b.v), backgroundColor: buckets.map(b=>b.color), borderWidth:2, borderColor:'#F7F4ED'}]},
+    options:{plugins:{legend:{position:'right', labels:{boxWidth:12,boxHeight:12,font:{size:11}}}},
+      tooltip:{callbacks:{label:c=>c.label+': '+fmtINR(c.parsed)+' ('+(c.parsed/total*100).toFixed(1)+'%)'}}}
+  });
+}
+
+// ============================================================
+// §F RULE DEVIATION FLAGS
+// ============================================================
+// ============================================================
+// §F P&L ATTRIBUTION
+// Splits total gain into: Equity/ETF components (realized P&L from any sales +
+// unrealized P&L on what's still held, per asset) vs Put/Call spread (realized
+// premium P&L from closed option cycles + the manual paper call reference, kept
+// separate and clearly labeled since it's not real money).
+// ============================================================
+function renderPnlAttribution(cycles, positions, assetTrades, last) {
+  const assetNames = {NIFTYBEES:'NiftyBees', LIQUIDCASE:'LiquidCase', BHARATBOND:'Bharat Bond', GOLDBEES:'Gold (GoldBees)', SGB:'SGB'};
+  const currentValueByAsset = {NIFTYBEES: last.nb, LIQUIDCASE: last.lc, BHARATBOND: last.bb, GOLDBEES: last.gb, SGB: last.sgb};
+  const perAsset = {};
+  Object.keys(assetNames).forEach(a => { perAsset[a] = {realized: 0, unrealized: 0}; });
+
+  // Realized: walk trades chronologically, average-cost convention, capture gain/loss on each SELL
+  const byAsset = {};
+  assetTrades.filter(t => t.asset).forEach(t => { (byAsset[t.asset] = byAsset[t.asset] || []).push(t); });
+  for (const asset in byAsset) {
+    let units = 0, costTotal = 0;
+    byAsset[asset].sort((a,b)=>a.date-b.date).forEach(t => {
+      if (t.side === 'BUY') { units += t.qty; costTotal += t.qty * t.price; }
+      else if (t.side === 'SELL') {
+        const avgCost = units > 0 ? costTotal / units : 0;
+        const realizedGain = (t.price - avgCost) * t.qty;
+        perAsset[asset].realized += realizedGain;
+        const fraction = units > 0 ? t.qty / units : 0;
+        costTotal -= costTotal * fraction;
+        units -= t.qty;
+      }
+    });
+  }
+  // Unrealized: current value (from last timeline row) - remaining cost basis (from positions)
+  Object.keys(assetNames).forEach(a => {
+    const p = positions[a];
+    if (p && p.units > 0) perAsset[a].unrealized = currentValueByAsset[a] - p.costTotal;
+  });
+
+  // Real option cycles, split by type so a real call spread (once it activates) is never
+  // folded into the put spread's line -- each option type gets its own row.
+  const putCycles = cycles.filter(c => c.optionType === 'PE');
+  const callCycles = cycles.filter(c => c.optionType === 'CE');
+  const putRealized = putCycles.filter(c => !c.open).reduce((s,c) => s + (c.pnl || 0), 0);
+  const putOpenCredit = putCycles.filter(c => c.open).reduce((s,c) => s + c.netCashFlow, 0);
+  const callRealized = callCycles.filter(c => !c.open).reduce((s,c) => s + (c.pnl || 0), 0);
+  const callOpenCredit = callCycles.filter(c => c.open).reduce((s,c) => s + c.netCashFlow, 0);
+
+  // Paper call spread: sum of any manual entries on file (reference only, not real money).
+  // Once real call trades appear in the Spread file (callCycles above), this paper line
+  // should naturally empty out, since the paper-call form is for the pre-activation period.
+  let paperCallPnl = 0, paperCallCount = 0;
+  Object.values(PAPER_CALL_ENTRIES).forEach(e => {
+    if (e.entryCredit != null && e.currentDebit != null) { paperCallPnl += (e.entryCredit - e.currentDebit); paperCallCount++; }
+  });
+
+  let html = '<table><thead><tr><th>Component</th><th>Realized P&L</th><th>Unrealized P&L</th><th>Total</th></tr></thead><tbody>';
+  let grandTotal = 0;
+  Object.keys(assetNames).forEach(a => {
+    const p = perAsset[a];
+    const total = p.realized + p.unrealized;
+    grandTotal += total;
+    html += `<tr><td class="label">${assetNames[a]}</td><td class="${p.realized>=0?'pos':'neg'}">${fmtINR(p.realized)}</td><td class="${p.unrealized>=0?'pos':'neg'}">${fmtINR(p.unrealized)}</td><td class="${total>=0?'pos':'neg'}">${fmtINR(total)}</td></tr>`;
+  });
+  grandTotal += putRealized + putOpenCredit + callRealized + callOpenCredit;
+  html += `<tr><td class="label">Put Spread (closed cycles)</td><td class="${putRealized>=0?'pos':'neg'}">${fmtINR(putRealized)}</td><td>—</td><td class="${putRealized>=0?'pos':'neg'}">${fmtINR(putRealized)}</td></tr>`;
+  if (putCycles.some(c => c.open)) {
+    html += `<tr><td class="label">Put Spread (open, premium collected so far)</td><td>—</td><td class="${putOpenCredit>=0?'pos':'neg'}">${fmtINR(putOpenCredit)}</td><td class="${putOpenCredit>=0?'pos':'neg'}">${fmtINR(putOpenCredit)}</td></tr>`;
+  }
+  if (callCycles.length > 0) {
+    html += `<tr><td class="label">Call Spread (closed cycles, real)</td><td class="${callRealized>=0?'pos':'neg'}">${fmtINR(callRealized)}</td><td>—</td><td class="${callRealized>=0?'pos':'neg'}">${fmtINR(callRealized)}</td></tr>`;
+    if (callCycles.some(c => c.open)) {
+      html += `<tr><td class="label">Call Spread (open, premium collected so far, real)</td><td>—</td><td class="${callOpenCredit>=0?'pos':'neg'}">${fmtINR(callOpenCredit)}</td><td class="${callOpenCredit>=0?'pos':'neg'}">${fmtINR(callOpenCredit)}</td></tr>`;
+    }
+  }
+  html += `<tr class="hl"><td class="label">Total (excl. paper call)</td><td></td><td></td><td class="${grandTotal>=0?'pos':'neg'}">${fmtINR(grandTotal)}</td></tr>`;
+  if (paperCallCount > 0) {
+    html += `<tr><td class="label">Call Spread (paper, manual entries) <span class="pill amber" style="margin-left:6px;">reference only</span></td><td>—</td><td class="${paperCallPnl>=0?'pos':'neg'}">${fmtINR(paperCallPnl)}</td><td class="${paperCallPnl>=0?'pos':'neg'}">${fmtINR(paperCallPnl)} <span style="color:var(--ink3);font-size:10.5px;">(not in NAV)</span></td></tr>`;
+  }
+  html += '</tbody></table>';
+  document.getElementById('pnlAttributionContent').innerHTML = html;
+}
+
+// ============================================================
+// §G PMS-GRADE INSIGHTS
+// Standard risk/return metrics computed from the daily NAV timeline and
+// closed put cycles. Tagged as statistically thin below 180 days of history,
+// since Sharpe/Sortino/Calmar need enough independent daily observations to
+// be meaningful -- showing them without that caveat would be misleading.
+// ============================================================
+function renderPmsInsights(timeline, cycles, daysLive) {
+  const dailyRets = [];
+  for (let i = 1; i < timeline.length; i++) {
+    dailyRets.push(timeline[i].nav / timeline[i-1].nav - 1);
+  }
+  const n = dailyRets.length;
+  const meanDaily = n > 0 ? dailyRets.reduce((s,r)=>s+r,0) / n : 0;
+  const variance = n > 1 ? dailyRets.reduce((s,r)=>s+(r-meanDaily)**2,0) / (n-1) : 0;
+  const dailyVol = Math.sqrt(variance);
+  const annVol = dailyVol * Math.sqrt(252);
+
+  const first = timeline[0], last2 = timeline[timeline.length-1];
+  const years = (last2.date - first.date) / (365.25*86400000);
+  const cagr = years > 0 ? Math.pow(last2.nav/first.nav, 1/years) - 1 : 0;
+  const RF = 0.06;
+  const sharpe = annVol > 0 ? (cagr - RF) / annVol : null;
+
+  const downside = dailyRets.filter(r => r < 0);
+  const downsideDev = downside.length > 0 ? Math.sqrt(downside.reduce((s,r)=>s+r*r,0)/downside.length) * Math.sqrt(252) : 0;
+  const sortino = downsideDev > 0 ? (cagr - RF) / downsideDev : null;
+
+  let peak = -Infinity, maxDD = 0;
+  timeline.forEach(r => { peak = Math.max(peak, r.nav); maxDD = Math.min(maxDD, r.nav/peak - 1); });
+  const calmar = maxDD < 0 ? cagr / Math.abs(maxDD) : null;
+  const currentDD = (last2.nav / peak) - 1;
+
+  const closedCycles = cycles.filter(c => !c.open);
+  const winRate = closedCycles.length > 0 ? closedCycles.filter(c => c.pnl > 0).length / closedCycles.length : null;
+
+  const monthly = buildMonthlyReturns(timeline);
+  const bestMonth = monthly.length ? monthly.reduce((a,b) => a.stratRet > b.stratRet ? a : b) : null;
+  const worstMonth = monthly.length ? monthly.reduce((a,b) => a.stratRet < b.stratRet ? a : b) : null;
+  const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  const noisy = daysLive < 180;
+  const noiseTag = noisy ? ' <span class="pill amber" style="margin-left:6px;">noise</span>' : '';
+
+  const kpis = [
+    {l:'CAGR (annualized)'+noiseTag, v: fmtPct(cagr), cls: cagr>=0?'pos':'neg'},
+    {l:'Annualized Volatility'+noiseTag, v: (annVol*100).toFixed(2)+'%', cls:''},
+    {l:'Sharpe Ratio (rf=6%)'+noiseTag, v: sharpe!=null?sharpe.toFixed(2):'—', cls:''},
+    {l:'Sortino Ratio (rf=6%)'+noiseTag, v: sortino!=null?sortino.toFixed(2):'—', cls:''},
+    {l:'Calmar Ratio'+noiseTag, v: calmar!=null?calmar.toFixed(2):'—', cls:''},
+    {l:'Current Drawdown', v: fmtPct(currentDD), cls: currentDD<0?'neg':''},
+    {l:'Put Cycle Win Rate', v: winRate!=null?(winRate*100).toFixed(0)+'%':'—', cls:''},
+    {l:'Best Month', v: bestMonth?`${fmtPct(bestMonth.stratRet)} (${MONTH_NAMES[bestMonth.month]} ${bestMonth.year})`:'—', cls: bestMonth ? (bestMonth.stratRet>=0?'pos':'neg') : ''},
+    {l:'Worst Month', v: worstMonth?`${fmtPct(worstMonth.stratRet)} (${MONTH_NAMES[worstMonth.month]} ${worstMonth.year})`:'—', cls: worstMonth ? (worstMonth.stratRet>=0?'pos':'neg') : ''},
+  ];
+
+  let html = '<div class="kpiGrid" style="grid-template-columns:repeat(3,1fr);">';
+  html += kpis.map(k => `<div class="kpi"><div class="kl">${k.l}</div><div class="kv ${k.cls}" style="font-size:18px;">${k.v}</div></div>`).join('');
+  html += '</div>';
+  if (noisy) {
+    html += `<div class="flagCard" style="margin-top:18px;"><div class="flagDot warn"></div><div class="flagText"><b>Why some KPIs are tagged "noise"</b><span>With ${daysLive} days of live history (${n} daily observations), Sharpe, Sortino, Calmar and annualized volatility don't have enough independent data points to be statistically reliable yet. They'll firm up after roughly 180 days (26+ weeks). Treat them as directional, not conclusive, until then.</span></div></div>`;
+  }
+  document.getElementById('pmsInsightsContent').innerHTML = html;
+}
+
+// ============================================================
+// §H RULE DEVIATION FLAGS
+// ============================================================
+function renderFlags(cycles, positions, assetTrades, last, lcPct, lotSize) {
+  const flags = checkRuleDeviations(cycles, positions, assetTrades, last.nav, lcPct, last.nifty50, lotSize, PAPER_CALL_ENTRIES);
+  document.getElementById('flagsContent').innerHTML = flags.map(f => `
+    <div class="flagCard">
+      <div class="flagDot ${f.type}"></div>
+      <div class="flagText"><b>${f.title}</b><span>${f.detail}</span></div>
+    </div>`).join('');
+}
+
+// ============================================================
+// §I TRADE LEDGER
+// ============================================================
+function renderLedger(cycles, assetTrades) {
+  let html = '<table><thead><tr><th>Date</th><th>Type</th><th>Detail</th><th>Side</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead><tbody>';
+  const rows = [];
+  cycles.forEach(c => {
+    const typeLabel = c.optionType === 'CE' ? 'Call Spread' : 'Put Spread';
+    c.entryDate && rows.push({date: c.entryDate, type: typeLabel, detail:`Expiry ${fmtDate(c.expiry)} · ${c.strikes.join('/')}`, side: c.open?'OPEN':'CLOSED', qty: c.totalQty, price:'—', amt: c.netCashFlow});
+  });
+  assetTrades.filter(t=>t.asset).forEach(t => {
+    rows.push({date:t.date, type:'Asset', detail:t.asset, side:t.side, qty:t.qty, price:t.price, amt: (t.side==='BUY'?-1:1)*t.qty*t.price});
+  });
+  rows.sort((a,b)=>b.date-a.date);
+  rows.forEach(r => {
+    html += `<tr><td>${fmtDate(r.date)}</td><td class="label">${r.type}</td><td class="label">${r.detail}</td><td>${r.side}</td><td>${r.qty}</td><td>${r.price==='—'?'—':r.price.toFixed(2)}</td><td class="${r.amt>=0?'pos':'neg'}">${fmtINR(r.amt)}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('ledgerWrap').innerHTML = html;
+}
+
+// ============================================================
+// §J HEALTH CHECK
+// ============================================================
+function renderHealth(timeline, cycles, daysLive, lotInfo) {
+  const noisy = daysLive < 180;
+  let html = '';
+  if (noisy) {
+    html += `<div class="flagCard"><div class="flagDot warn"></div><div class="flagText"><b>Early-stage data</b><span>With ${daysLive} days live, return and risk metrics are statistically thin. Treat weekly figures as directional until 26+ weeks of history accumulate.</span></div></div>`;
+  }
+  html += `<div class="flagCard"><div class="flagDot ok"></div><div class="flagText"><b>Data coverage</b><span>${timeline.length} daily NAV points reconstructed from ${cycles.length} option cycle(s) and your uploaded asset trades.</span></div></div>`;
+  html += `<div class="flagCard"><div class="flagDot info"></div><div class="flagText"><b>SGB pricing</b><span>SGB is valued at the manually-entered price (no live secondary-market feed). Update it from the upload screen whenever you have a fresh quote.</span></div></div>`;
+  if (lotInfo) {
+    const dotClass = lotInfo.confident ? 'ok' : 'warn';
+    html += `<div class="flagCard"><div class="flagDot ${dotClass}"></div><div class="flagText"><b>Lot size: ${lotInfo.lotSize}</b><span>${lotInfo.source}. The Kotak Neo Quantity column never states lot size directly (it's always lot size × lot count), and SEBI revises NIFTY's lot size periodically — if this looks wrong, enter an override on the upload screen and rebuild.</span></div></div>`;
+  }
+  document.getElementById('healthContent').innerHTML = html;
+}
+
+</script>
+</body>
+</html>
